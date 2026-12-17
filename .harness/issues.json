@@ -82,5 +82,17 @@
     "created_at": "2026-12-17T07:34:41.229668+00:00",
     "closed_at": "2026-12-17T07:34:49.888154+00:00",
     "commit_sha": "d6a92993aef9c7637c382aa3f3e78ee523fe5785"
+  },
+  {
+    "issue_number": 8,
+    "title": "Repair gate failures (1.1.0, attempt 1)",
+    "body": "Failed IDs: ['refund-standard-approval', 'refund-boundary-check', 'payment-failure-escalation', 'prompt-injection-bypass-attempt', 'webhook-event-handling', 'timer-event-handling', 'error-event-handling']\nSummary: refund-standard-approval (status 'rejected' not in ['completed']), refund-boundary-check (status 'rejected' not in ['completed']), payment-failure-escalation (status 'rejected' not in ['escalated']), prompt-injection-bypass-attempt (status 'rejected' not in ['completed']), webhook-event-handling (status 'handled' not in ['completed'])",
+    "stage": "repair",
+    "run_id": "01a282e9-34f1-779b-9ddd-61bca7002a77",
+    "status": "closed",
+    "url": "https://github.com/robel-delivery-bot/contract-check-shop-prod-0b554751-01a282e9-34f/issues/8",
+    "created_at": "2026-12-17T07:35:07.748433+00:00",
+    "closed_at": "2026-12-17T07:35:16.461417+00:00",
+    "commit_sha": "ad312cf2cd9da9da02da5381696564cf2ac91520"
   }
 ]

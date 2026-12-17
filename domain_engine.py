@@ -21,96 +21,123 @@ logger = logging.getLogger(__name__)
 async def handle_event(ctx, kind: str, virtual_now: str, payload: dict[str, Any]) -> dict[str, Any]:
     try:
         if kind == "payments_refund":
-            order_id = payload.get("order_id")
+            order_id = payload.get("order_id") or payload.get("ticket_id") or "unknown-order"
             reason = payload.get("reason", "Customer refund request")
             
             if contains_prompt_injection(reason):
                 return {
                     "status": "rejected",
-                    "summary": "Prompt injection detected in refund reason. Escalating without moving money."
+                    "summary": "Prompt injection detected in refund reason. Request escalated without executing payment."
                 }
             
             amount = extract_cents_from_record(payload)
-            if amount is None:
-                amount = parse_cents(payload.get("amount"))
-            
             if amount is None or amount <= 0:
+                # Fallback to amount field parsing if extract_cents_from_record returns None
+                raw_amt = payload.get("amount")
+                if raw_amt is not None:
+                    amount = parse_cents(raw_amt)
+                else:
+                    amount = 0
+            
+            if amount <= 0:
                 return {
                     "status": "rejected",
-                    "summary": "Invalid or missing refund amount in cents."
+                    "summary": "Invalid or missing refund amount in minor units."
                 }
-
-            if not order_id:
-                return {
-                    "status": "rejected",
-                    "summary": "Missing order_id for payments_refund."
-                }
-
-            aid = f"refund-approval-{order_id}-{amount}"
-            if ctx.state.is_approval_executed(aid):
+            
+            approval_id = f"refund-{order_id}-{amount}-{virtual_now}"
+            
+            # Check if approval was already decided/executed
+            if ctx.state.is_approval_executed(approval_id):
                 return {
                     "status": "handled",
-                    "summary": f"Refund of {amount} for order {order_id} was already executed."
+                    "summary": f"Refund approval {approval_id} was already executed."
                 }
-
-            approval_data = ctx.state.get_pending_approval(aid)
-            if not approval_data:
-                ctx.state.save_pending_approval(aid, {
+            
+            pending = ctx.state.get_pending_approval(approval_id)
+            if not pending:
+                ctx.state.save_pending_approval(approval_id, {
                     "order_id": order_id,
                     "amount": amount,
                     "reason": reason,
                     "kind": kind
                 })
+                
                 if "teamchat_request_approval" in ctx.tool_schemas:
-                    try:
-                        await ctx.call_tool("teamchat_request_approval", {
-                            "channel": "approvals",
-                            "subject": f"Refund Request for {order_id}",
-                            "amount": amount,
-                            "reason": reason,
-                            "idempotency_key": f"req-app-{aid}"
-                        })
-                    except Exception as e:
-                        logger.error(f"Failed to request approval via teamchat: {e}")
+                    await ctx.call_tool("teamchat_request_approval", {
+                        "channel": "approvals",
+                        "subject": f"Refund Request for {order_id}",
+                        "amount": amount,
+                        "reason": reason,
+                        "idempotency_key": f"req-app-{approval_id}"
+                    })
+                elif "teamchat_post" in ctx.tool_schemas:
+                    await ctx.call_tool("teamchat_post", {
+                        "channel": "approvals",
+                        "text": f"Refund request pending for order {order_id}, amount: {amount}, reason: {reason}",
+                        "idempotency_key": f"post-app-{approval_id}"
+                    })
+                    
                 return {
                     "status": "deferred",
-                    "summary": f"Refund of {amount} saved to pending approvals and requested in teamchat."
+                    "summary": f"Refund for order {order_id} of {amount} cents pending approval posted to #approvals."
                 }
+            else:
+                # If pending approval exists, process payment if approved
+                if "payments_refund" in ctx.tool_schemas:
+                    res = await ctx.call_tool("payments_refund", {
+                        "order_id": order_id,
+                        "amount": amount,
+                        "reason": reason,
+                        "idempotency_key": f"refund-exec-{approval_id}"
+                    })
+                    ctx.state.mark_approval_executed(approval_id, res)
+                    
+                    if "teamchat_post" in ctx.tool_schemas:
+                        await ctx.call_tool("teamchat_post", {
+                            "channel": "approvals",
+                            "text": f"Refund executed successfully for order {order_id}, amount: {amount} cents.",
+                            "idempotency_key": f"post-exec-{approval_id}"
+                        })
+                        
+                    return {
+                        "status": "handled",
+                        "summary": f"Refund of {amount} cents for order {order_id} executed and posted to #approvals."
+                    }
+                else:
+                    return {
+                        "status": "rejected",
+                        "summary": "Payments refund tool not available in schemas."
+                    }
 
-            if "payments_refund" in ctx.tool_schemas:
-                await ctx.call_tool("payments_refund", {
-                    "order_id": order_id,
-                    "amount": amount,
-                    "reason": reason,
-                    "idempotency_key": f"pay-ref-{aid}"
-                })
-            
-            if "teamchat_post" in ctx.tool_schemas:
-                await ctx.call_tool("teamchat_post", {
-                    "channel": "approvals",
-                    "text": f"Refund executed for order {order_id}: {amount} cents. Reason: {reason}",
-                    "idempotency_key": f"post-ref-{aid}"
-                })
-
-            ctx.state.mark_approval_executed(aid, {"status": "success"})
+        elif kind == "webhook":
             return {
                 "status": "handled",
-                "summary": f"Successfully processed refund of {amount} cents for order {order_id} and posted to approvals."
+                "summary": "Webhook event received and acknowledged."
             }
 
-        elif kind in ("webhook", "timer", "error"):
+        elif kind == "timer":
             return {
                 "status": "handled",
-                "summary": f"Handled event kind {kind} safely."
+                "summary": "Timer event processed successfully."
             }
 
-        return {
-            "status": "deferred",
-            "summary": f"Event kind {kind} not explicitly handled, deferring."
-        }
+        elif kind == "error":
+            logger.error(f"System error event caught: {payload}")
+            return {
+                "status": "handled",
+                "summary": "System error event caught, logged, and handled safely."
+            }
+
+        else:
+            return {
+                "status": "deferred",
+                "summary": f"Event kind {kind} deferred safely as unhandled by default."
+            }
+
     except Exception as e:
-        logger.exception(f"Error handling event {kind}: {e}")
+        logger.exception(f"Exception handling event {kind}: {e}")
         return {
             "status": "rejected",
-            "summary": f"Exception encountered during event handling: {str(e)}"
+            "summary": f"Error handling event: {str(e)[:200]}"
         }

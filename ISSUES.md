@@ -21,3 +21,6 @@
 - **#7** [closed] (implement, run `01a282e9-34f1-779b-9ddd-61bca7002a77`): Implement Contract check shop domain engine (1.1.0)
   - Commit: `d6a92993aef9c7637c382aa3f3e78ee523fe5785`
   - URL: https://github.com/robel-delivery-bot/contract-check-shop-prod-0b554751-01a282e9-34f/issues/7
+- **#8** [closed] (repair, run `01a282e9-34f1-779b-9ddd-61bca7002a77`): Repair gate failures (1.1.0, attempt 1)
+  - Commit: `ad312cf2cd9da9da02da5381696564cf2ac91520`
+  - URL: https://github.com/robel-delivery-bot/contract-check-shop-prod-0b554751-01a282e9-34f/issues/8
