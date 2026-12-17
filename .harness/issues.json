@@ -34,5 +34,17 @@
     "created_at": "2026-12-17T07:31:32.899813+00:00",
     "closed_at": "2026-12-17T07:31:41.197052+00:00",
     "commit_sha": "f22496d1d5bd63b41c15979a06a851c24e02ae00"
+  },
+  {
+    "issue_number": 4,
+    "title": "Repair gate failures (1.0.0, attempt 1)",
+    "body": "Failed IDs: ['static_hygiene']\nSummary: SyntaxError at line 48: '(' was never closed",
+    "stage": "repair",
+    "run_id": "01a282e9-34f1-779b-9ddd-61bca7002a77",
+    "status": "closed",
+    "url": "https://github.com/robel-delivery-bot/contract-check-shop-prod-0b554751-01a282e9-34f/issues/4",
+    "created_at": "2026-12-17T07:32:15.812139+00:00",
+    "closed_at": "2026-12-17T07:32:22.164280+00:00",
+    "commit_sha": "5ebe6da8b31c01b8a6d3cb6eb82e55c75be57879"
   }
 ]
