@@ -1,0 +1,5 @@
+# Harness Issues
+
+- **#1** [closed] (analyse, run `01a282e9-34f1-779b-9ddd-61bca7002a77`): Analyse requirements for Contract check shop (1.0.0)
+  - Commit: `6b574c38db3aee68a08c71c735e2d1f6d331dbe8`
+  - URL: https://github.com/robel-delivery-bot/contract-check-shop-prod-0b554751-01a282e9-34f/issues/1
