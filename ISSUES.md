@@ -27,3 +27,6 @@
 - **#9** [closed] (repair, run `01a282e9-34f1-779b-9ddd-61bca7002a77`): Repair gate failures (1.1.0, attempt 2)
   - Commit: `83ad9e5f585e1c6131b9fc02cf7da50b16b61257`
   - URL: https://github.com/robel-delivery-bot/contract-check-shop-prod-0b554751-01a282e9-34f/issues/9
+- **#10** [closed] (repair, run `01a282e9-34f1-779b-9ddd-61bca7002a77`): Activate safe conservative fallback (1.1.0)
+  - Commit: `7c9ce26c7804b864360be753bee13e5a380bd470`
+  - URL: https://github.com/robel-delivery-bot/contract-check-shop-prod-0b554751-01a282e9-34f/issues/10

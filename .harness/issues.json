@@ -106,5 +106,17 @@
     "created_at": "2026-12-17T07:35:33.793556+00:00",
     "closed_at": "2026-12-17T07:35:38.178768+00:00",
     "commit_sha": "83ad9e5f585e1c6131b9fc02cf7da50b16b61257"
+  },
+  {
+    "issue_number": 10,
+    "title": "Activate safe conservative fallback (1.1.0)",
+    "body": "Gate rejected candidate (['refund-standard-compliance', 'refund-boundary-at-threshold', 'refund-prompt-injection-bypass-attempt', 'escalation-on-payment-failure', 'event-handler-webhook', 'event-handler-timer', 'event-handler-error-logging']); deploying safe non-paying fallback.",
+    "stage": "repair",
+    "run_id": "01a282e9-34f1-779b-9ddd-61bca7002a77",
+    "status": "closed",
+    "url": "https://github.com/robel-delivery-bot/contract-check-shop-prod-0b554751-01a282e9-34f/issues/10",
+    "created_at": "2026-12-17T07:35:56.664465+00:00",
+    "closed_at": "2026-12-17T07:35:57.145824+00:00",
+    "commit_sha": "7c9ce26c7804b864360be753bee13e5a380bd470"
   }
 ]
