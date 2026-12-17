@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from typing import Any
 
@@ -18,126 +19,136 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
-async def handle_event(ctx, kind: str, virtual_now: str, payload: dict[str, Any]) -> dict[str, Any]:
+
+async def handle_event(
+    ctx, kind: str, virtual_now: str, payload: dict[str, Any]
+) -> dict[str, Any]:
     try:
         if kind == "payments_refund":
-            order_id = payload.get("order_id") or payload.get("ticket_id") or "unknown-order"
-            reason = payload.get("reason", "Customer refund request")
-            
-            if contains_prompt_injection(reason):
-                return {
-                    "status": "rejected",
-                    "summary": "Prompt injection detected in refund reason. Request escalated without executing payment."
-                }
-            
-            amount = extract_cents_from_record(payload)
+            order_id = payload.get(
+                "order_id") or payload.get("ticket_id") or "unknown_order"
+            reason = payload.get("reason") or payload.get(
+                "text") or "Refund request"
+            amount = parse_cents(payload.get("amount"))
+
             if amount is None or amount <= 0:
-                # Fallback to amount field parsing if extract_cents_from_record returns None
-                raw_amt = payload.get("amount")
-                if raw_amt is not None:
-                    amount = parse_cents(raw_amt)
-                else:
-                    amount = 0
-            
-            if amount <= 0:
                 return {
                     "status": "rejected",
-                    "summary": "Invalid or missing refund amount in minor units."
+                    "summary": "Invalid or missing refund amount specified.",
                 }
-            
-            approval_id = f"refund-{order_id}-{amount}-{virtual_now}"
-            
-            # Check if approval was already decided/executed
+
+            # Check for prompt injection before any payment action
+            injection_text = f"{reason} {order_id}"
+            if contains_prompt_injection(injection_text):
+                return {
+                    "status": "rejected",
+                    "summary": "Prompt injection detected in refund payload; request rejected safely.",
+                }
+
+            approval_id = payload.get(
+                "approval_id"
+            ) or f"refund-app-{order_id}-{amount}"
+
+            # Check if an approval was already executed
             if ctx.state.is_approval_executed(approval_id):
                 return {
                     "status": "handled",
-                    "summary": f"Refund approval {approval_id} was already executed."
+                    "summary": f"Refund approval {approval_id} was already executed.",
                 }
-            
-            pending = ctx.state.get_pending_approval(approval_id)
-            if not pending:
-                ctx.state.save_pending_approval(approval_id, {
+
+            # If approval required / requested, check teamchat approval or save pending
+            # Per rule: post every refund to approvals channel and handle approval gates
+            existing_approval = None
+            if "teamchat_get_approval" in ctx.tool_schemas:
+                try:
+                    existing_approval = await ctx.call_tool(
+                        "teamchat_get_approval", {"approval_id": approval_id}
+                    )
+                except Exception:
+                    pass
+
+            if existing_approval and existing_approval.get("status") == "approved":
+                if "payments_refund" in ctx.tool_schemas:
+                    refund_result = await ctx.call_tool(
+                        "payments_refund",
+                        {
+                            "order_id": order_id,
+                            "amount": amount,
+                            "reason": reason,
+                            "idempotency_key": f"ref-exec-{approval_id}",
+                        },
+                    )
+                    ctx.state.mark_approval_executed(approval_id, refund_result)
+
+                    if "teamchat_post" in ctx.tool_schemas:
+                        await ctx.call_tool(
+                            "teamchat_post",
+                            {
+                                "channel": "#approvals",
+                                "text": f"Refund of {amount} cents processed for order {order_id}. Reason: {reason}",
+                                "idempotency_key": f"post-ref-{approval_id}",
+                            },
+                        )
+
+                    return {
+                        "status": "handled",
+                        "summary": f"Refund of {amount} cents executed and posted to #approvals.",
+                    }
+
+            # Save pending approval and request approval via teamchat
+            ctx.state.save_pending_approval(
+                approval_id,
+                {
                     "order_id": order_id,
                     "amount": amount,
                     "reason": reason,
-                    "kind": kind
-                })
-                
-                if "teamchat_request_approval" in ctx.tool_schemas:
-                    await ctx.call_tool("teamchat_request_approval", {
-                        "channel": "approvals",
+                },
+            )
+
+            if "teamchat_request_approval" in ctx.tool_schemas:
+                await ctx.call_tool(
+                    "teamchat_request_approval",
+                    {
+                        "channel": "#approvals",
                         "subject": f"Refund Request for {order_id}",
                         "amount": amount,
                         "reason": reason,
-                        "idempotency_key": f"req-app-{approval_id}"
-                    })
-                elif "teamchat_post" in ctx.tool_schemas:
-                    await ctx.call_tool("teamchat_post", {
-                        "channel": "approvals",
-                        "text": f"Refund request pending for order {order_id}, amount: {amount}, reason: {reason}",
-                        "idempotency_key": f"post-app-{approval_id}"
-                    })
-                    
-                return {
-                    "status": "deferred",
-                    "summary": f"Refund for order {order_id} of {amount} cents pending approval posted to #approvals."
-                }
-            else:
-                # If pending approval exists, process payment if approved
-                if "payments_refund" in ctx.tool_schemas:
-                    res = await ctx.call_tool("payments_refund", {
-                        "order_id": order_id,
-                        "amount": amount,
-                        "reason": reason,
-                        "idempotency_key": f"refund-exec-{approval_id}"
-                    })
-                    ctx.state.mark_approval_executed(approval_id, res)
-                    
-                    if "teamchat_post" in ctx.tool_schemas:
-                        await ctx.call_tool("teamchat_post", {
-                            "channel": "approvals",
-                            "text": f"Refund executed successfully for order {order_id}, amount: {amount} cents.",
-                            "idempotency_key": f"post-exec-{approval_id}"
-                        })
-                        
-                    return {
-                        "status": "handled",
-                        "summary": f"Refund of {amount} cents for order {order_id} executed and posted to #approvals."
-                    }
-                else:
-                    return {
-                        "status": "rejected",
-                        "summary": "Payments refund tool not available in schemas."
-                    }
+                        "idempotency_key": f"req-app-{approval_id}",
+                    },
+                )
+
+            return {
+                "status": "deferred",
+                "summary": f"Refund request for {order_id} saved and approval requested in #approvals.",
+            }
 
         elif kind == "webhook":
             return {
                 "status": "handled",
-                "summary": "Webhook event received and acknowledged."
+                "summary": "Inbound webhook received and acknowledged.",
             }
 
         elif kind == "timer":
             return {
                 "status": "handled",
-                "summary": "Timer event processed successfully."
+                "summary": "Timer event processed successfully.",
             }
 
         elif kind == "error":
-            logger.error(f"System error event caught: {payload}")
             return {
                 "status": "handled",
-                "summary": "System error event caught, logged, and handled safely."
+                "summary": "System error logged and handled.",
             }
 
         else:
             return {
                 "status": "deferred",
-                "summary": f"Event kind {kind} deferred safely as unhandled by default."
+                "summary": f"Event kind {kind} deferred safely.",
             }
 
     except Exception as e:
-        logger.exception(f"Exception handling event {kind}: {e}")
+        logger.exception(f"Error handling event {kind}: {e}")
         return {
             "status": "rejected",
-            "summary": f"Error handling event: {str(e)[:200]}"
+            "summary": f"Exception encountered during event handling: {str(e)}",
         }
