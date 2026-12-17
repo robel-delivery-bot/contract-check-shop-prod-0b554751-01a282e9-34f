@@ -18,3 +18,6 @@
 - **#6** [closed] (repair, run `01a282e9-34f1-779b-9ddd-61bca7002a77`): Activate safe conservative fallback (1.0.0)
   - Commit: `5838527194fa5891481196ad689d79bdfe91593b`
   - URL: https://github.com/robel-delivery-bot/contract-check-shop-prod-0b554751-01a282e9-34f/issues/6
+- **#7** [closed] (implement, run `01a282e9-34f1-779b-9ddd-61bca7002a77`): Implement Contract check shop domain engine (1.1.0)
+  - Commit: `d6a92993aef9c7637c382aa3f3e78ee523fe5785`
+  - URL: https://github.com/robel-delivery-bot/contract-check-shop-prod-0b554751-01a282e9-34f/issues/7

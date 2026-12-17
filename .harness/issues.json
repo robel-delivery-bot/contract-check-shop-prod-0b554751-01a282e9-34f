@@ -70,5 +70,17 @@
     "created_at": "2026-12-17T07:33:38.943071+00:00",
     "closed_at": "2026-12-17T07:33:39.432528+00:00",
     "commit_sha": "5838527194fa5891481196ad689d79bdfe91593b"
+  },
+  {
+    "issue_number": 7,
+    "title": "Implement Contract check shop domain engine (1.1.0)",
+    "body": "Generate deterministic cent-math engine + shell integration.",
+    "stage": "implement",
+    "run_id": "01a282e9-34f1-779b-9ddd-61bca7002a77",
+    "status": "closed",
+    "url": "https://github.com/robel-delivery-bot/contract-check-shop-prod-0b554751-01a282e9-34f/issues/7",
+    "created_at": "2026-12-17T07:34:41.229668+00:00",
+    "closed_at": "2026-12-17T07:34:49.888154+00:00",
+    "commit_sha": "d6a92993aef9c7637c382aa3f3e78ee523fe5785"
   }
 ]
